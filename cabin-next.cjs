@@ -73,6 +73,26 @@ function createNext(getCollection,options={}){
    if(p==='/api/food/menu'&&req.method==='DELETE'){
     const dishes=await getCollection('food_menu');if(!dishes)return send(res,503,{error:'请先连接云数据库'}),true;const id=url.searchParams.get('id'),dish=(await dishes.find({}).toArray()).find(d=>String(d.id)===id);if(!dish)return send(res,404,{error:'菜品不存在'}),true;await dishes.deleteOne({id:dish.id});return send(res,200,{success:true}),true;
    }
+   if(p==='/api/v2/chat'){
+    const chat=await getCollection('chat');
+    if(!chat&&secure())return send(res,503,{error:'聊天记录暂时无法连接'}),true;
+    if(req.method==='POST'){
+     const b=await readJson(req);
+     if(!['zuzhe','shanshan'].includes(b?.role)||typeof b.text!=='string'||!b.text.trim()||b.text.length>1000||typeof b.id!=='string'||!/^[-a-f0-9]{36}$/.test(b.id))return send(res,400,{error:'请检查身份和消息内容，最多 1000 字'}),true;
+     const msg={id:'chat_'+b.id,role:b.role,text:b.text.trim(),timestamp:Date.now()};
+     if(chat){
+      try{await chat.insertOne({...msg,_id:msg.id})}catch(e){if(e.code!==11000)throw e}
+     }else if(!await fallback.findOne({id:msg.id}))await fallback.updateOne({id:msg.id},{$set:{...msg,type:'chat'}});
+     return send(res,200,{success:true}),true;
+    }
+    if(req.method==='GET'){
+     const rows=chat?await chat.find({}).sort({timestamp:-1}).limit(100).toArray():(await fallback.find({type:'chat'}).toArray()).slice(-100).reverse();
+     const messages=rows.reverse().map(({id,role,text,timestamp})=>({id,role,text,timestamp}));
+     const version=hash(JSON.stringify(messages.map(m=>m.id)));
+     return send(res,200,url.searchParams.get('version')===version?{version}:{version,messages}),true;
+    }
+    return send(res,405,{error:'请求方式有误'}),true;
+   }
    const legacyFiles={config:'config.json',messages:'messages.json',wishlist:'wishlist.json',diary:'diary.json',decisions:'decisions.json',polaroids:'polaroids.json',food_menu:'food_menu.json',food_orders:'food_orders.json'};
    const records=async(name,filter={},without=[])=>{
     const c=await getCollection(name);

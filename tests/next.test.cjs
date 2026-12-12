@@ -6,7 +6,14 @@ test('private cabin login, revocation, shared moods/events and atomic wishlist e
  function client(){const cookies=new Map();return async(route,method='GET',body,headers={})=>{const r=await fetch(base+route,{method,headers:{Cookie:[...cookies].map(([k,v])=>k+'='+v).join('; '),'Content-Type':'application/json',...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});for(const c of r.headers.getSetCookie()){const pair=c.split(';')[0],i=pair.indexOf('=');cookies.set(pair.slice(0,i),pair.slice(i+1))}return {status:r.status,data:await r.json()}}}
 
  const a=client(),b=client(),guest=client();assert.equal((await guest('/api/messages')).status,401);assert.equal((await guest('/api/config','POST',{tree_points:0})).status,401);assert.equal((await a('/api/v2/session')).data.authenticated,false);assert.equal((await a('/api/v2/login','POST',{password:'wrong'})).status,401);assert.equal((await a('/api/v2/login','POST',{password:'my-private-cabin-password'},{Origin:'https://evil.example'})).status,403);
- for(const c of [a,b])assert.equal((await c('/api/v2/login','POST',{password:'my-private-cabin-password'})).status,200);assert.equal((await a('/api/messages')).status,200);
+ assert.equal((await guest('/api/v2/chat')).status,401);
+ for(const c of [a,b])assert.equal((await c('/api/v2/login','POST',{password:'my-private-cabin-password'})).status,200);const msg={id:crypto.randomUUID(),text:'你好💗',role:'zuzhe'};
+ for(let i=0;i<2;i++)assert.equal((await a('/api/v2/chat','POST',msg)).status,200);
+ const history=(await b('/api/v2/chat')).data;
+ assert.deepEqual(history.messages.map(m=>m.text),[msg.text]);
+ assert.equal((await b('/api/v2/chat?version='+history.version)).data.messages,undefined);
+ assert.equal((await b('/api/v2/chat','POST',{...msg,text:' '})).status,400);
+ assert.equal((await a('/api/messages')).status,200);
  await db.collection('food_orders').insertOne({id:'test-order',status:'pending',items:[{name:'old dish',quantity:1}]});
  for(const [route,method,body] of [['/api/food/orders','PUT',{id:'test-order',status:'completed'}],['/api/food/orders?id=test-order','DELETE'],['/api/food/menu','POST',{name:'dish'}],['/api/food/menu?id=1','DELETE']])assert.equal((await b(route,method,body)).status,403);
  assert.equal((await b('/api/food/%6frders','PUT',{id:'test-order',status:'completed'})).status,403);assert.equal((await b('/api/%66ood/menu?id=1','DELETE')).status,403);

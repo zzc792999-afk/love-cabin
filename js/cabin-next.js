@@ -9,14 +9,64 @@ const date=t=>{const d=new Date(t);return Number.isFinite(d.getTime())?d.toLocal
 const daysBetween=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
 const name=r=>r==='zuzhe'?(data?.config.config_partner_a||'陈祖哲'):(data?.config.config_partner_b||'白珊珊');
 async function api(route,method='GET',body){if(method!=='GET'&&navigator.onLine===false)throw Error('当前离线，请联网后重试；本次内容仍保留在页面中。');let r;try{r=await fetch('/api'+route,{method,credentials:'same-origin',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)})}catch{throw Error('连接暂时没有回应，请检查网络后再试')};let d;try{d=await r.json()}catch{throw Error('小屋正在恢复连接，请稍后重试')};if(r.status===401&&route!=='/v2/login'){lock();throw Error('请重新输入小屋口令')}if(!r.ok)throw Error(d.error||'这次没有保存成功，请重试');return d}
-function lock(){isLoggedIn=false;$('#login-form').hidden=false;$('#login-retry').hidden=true;$('#app').hidden=true;$('#login-view').hidden=false;data=undefined;all('dialog[open]').forEach(d=>d.close());$('#login-status').textContent='输入共享口令，回到我们的小屋。'}
+function lock(){clearChat();isLoggedIn=false;$('#login-form').hidden=false;$('#login-retry').hidden=true;$('#app').hidden=true;$('#login-view').hidden=false;data=undefined;all('dialog[open]').forEach(d=>d.close());$('#login-status').textContent='输入共享口令，回到我们的小屋。'}
 function button(text,action,cls='text-button'){const b=el('button',text,cls);b.type='button';b.addEventListener('click',async()=>{b.disabled=true;try{await action()}catch(e){toast(e.message)}finally{b.disabled=false}});return b}
 function empty(target,text){target.replaceChildren(el('p',text,'empty'))}
 function open(id){const dialog=$('#'+id);dialog.showModal();setTimeout(()=>(dialog.querySelector('input:not([type=file]),textarea,select')||dialog.querySelector('button'))?.focus(),0)}
 all('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open)));all('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));all('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
-function navigate(){const id=location.hash.slice(1);const page=['today','memories','letters','wishes','kitchen','settings'].includes(id)?id:'today';all('[data-panel]').forEach(n=>n.hidden=n.dataset.panel!==page);all('[data-page]').forEach(n=>{const active=n.dataset.page===page;n.classList.toggle('active',active);if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});document.title=({today:'今天',memories:'回忆相册',letters:'悄悄话',wishes:'心愿清单',kitchen:'两人食堂',settings:'小屋设置'}[page])+' · 时光小屋'}
+function navigate(){const id=location.hash.slice(1);const page=['today','memories','chat','letters','wishes','kitchen','settings'].includes(id)?id:'today';all('[data-panel]').forEach(n=>n.hidden=n.dataset.panel!==page);all('[data-page]').forEach(n=>{const active=n.dataset.page===page;n.classList.toggle('active',active);if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});document.title=({chat:'双人聊天',today:'今天',memories:'回忆相册',letters:'悄悄话',wishes:'心愿清单',kitchen:'两人食堂',settings:'小屋设置'}[page])+' · 时光小屋'}
+const chatForm=$('#chat-form'),inputChat=chatForm.querySelector('textarea'),logChat=$('#chat-log'),stateChat=$('#chat-state');
+let versionChat='',pendingChat,readingChat=false,chatRole,chatSession=0;
+function clearChat(){
+ chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';
+}
+function updateChat(){
+ if(!isLoggedIn||!data||document.hidden||location.hash!=='#chat')return;
+ if(chatRole!==role){clearChat();chatRole=role}
+ $('#chat-title').textContent='和'+name(role==='zuzhe'?'shanshan':'zuzhe')+'聊天';
+ readChat();
+}
+async function readChat(){
+ if(readingChat)return;
+ readingChat=true;
+ const session=chatSession;
+ try{
+  const result=await api('/v2/chat?version='+versionChat);
+  if(session!==chatSession)return;
+  stateChat.textContent='我是 '+name(role)+' · 最近 100 条';
+  if(!result.messages)return;
+  const follow=!versionChat||logChat.scrollHeight-logChat.scrollTop-logChat.clientHeight<70;
+  versionChat=result.version;
+  const nodes=result.messages.map(m=>{
+   const row=document.createElement('div'),time=document.createElement('small'),bubble=document.createElement('p');
+   row.className=m.role===role?'mine':'';
+   time.textContent=name(m.role)+'  '+new Date(m.timestamp).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+   bubble.textContent=m.text;row.append(time,bubble);return row;
+  });
+  logChat.replaceChildren(...nodes);
+  if(!nodes.length)logChat.textContent='还没有消息，跟对方打个招呼吧。';
+  if(follow)logChat.scrollTop=logChat.scrollHeight;
+ }catch(e){if(session===chatSession)stateChat.textContent='暂时断开，正在重连…'}finally{readingChat=false}
+}
+chatForm.onsubmit=async e=>{
+ e.preventDefault();const text=inputChat.value.trim(),button=chatForm.querySelector('button');
+ if(!text||button.disabled)return;
+ const session=chatSession;
+ if(pendingChat?.text!==text)pendingChat={id:crypto.randomUUID(),role,text};
+ button.disabled=true;button.textContent='发送中';
+ try{
+  await api('/v2/chat','POST',pendingChat);
+  if(session!==chatSession)return;
+  if(inputChat.value.trim()===text)inputChat.value='';
+  pendingChat=null;logChat.scrollTop=logChat.scrollHeight;updateChat();
+ }catch(err){toast(err.message)}finally{button.disabled=false;button.textContent='发送'}
+};
+inputChat.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();chatForm.requestSubmit()}};
+setInterval(updateChat,2500);
+document.addEventListener('visibilitychange',updateChat);
+window.addEventListener('hashchange',()=>queueMicrotask(updateChat));
 window.addEventListener('hashchange',()=>{navigate();window.scrollTo({top:0,behavior:'instant'})});navigate();
-function roleUI(){$('#role-button').textContent='我是 '+name(role)+' ⇄';$('#greeting').textContent=name(role)+'，今天也想和你一起。'}
+function roleUI(){updateChat();$('#role-button').textContent='我是 '+name(role)+' ⇄';$('#greeting').textContent=name(role)+'，今天也想和你一起。'}
 $('#role-button').addEventListener('click',()=>{role=role==='shanshan'?'zuzhe':'shanshan';store.set('role',role);roleUI();toast('现在以 '+name(role)+' 的身份记录日常')});
 function upcoming(){const today=day(),meet=data.config.config_meet_date||'2024-05-03',year=Number(today.slice(0,4));const source=[...data.next.events,{id:'anniversary',title:'我们的恋爱周年纪念日',day:meet,yearly:true}];const configured=data.config.config_countdown_target;if(/^\d{4}-\d{2}-\d{2}$/.test(configured||''))source.push({id:'legacy-countdown',title:data.config.config_countdown_title||'下一次期待',day:configured,yearly:false});return source.filter(e=>Number.isFinite(Date.parse(e.day))).map(e=>{let target=e.day;if(e.yearly){target=year+e.day.slice(4);if(!Number.isFinite(Date.parse(target))||new Date(target).toISOString().slice(0,10)!==target)target=year+'-02-28';if(target<today)target=(year+1)+target.slice(4)}return {...e,target,remaining:daysBetween(today,target)}}).sort((a,b)=>a.remaining-b.remaining).filter(e=>e.remaining>=0)}
 function moodUI(){const icons={'开心':'☀','平静':'☁','想你':'♡','疲惫':'☾','需要抱抱':'🫂'};$('#mood-pair').replaceChildren(...['zuzhe','shanshan'].map(r=>{const m=data.next.moods.find(m=>m.role===r&&m.day===day()),card=el('article',undefined,'mood-card'),body=document.createElement('div');body.append(el('h3',name(r)),el('p',m?m.mood:'还没记录今天的心情'),el('p',m?.note||'把今天的小心事，慢慢说给我听。'));card.append(el('span',icons[m?.mood]||'♡','mood-icon'),body);return card}))}

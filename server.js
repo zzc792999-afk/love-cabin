@@ -86,6 +86,7 @@ const WISHLIST_FILE = path.join(__dirname, 'other', 'wishlist.json');
 // 🔌 MongoDB 变量初始化
 let dbClient = null;
 let messagesCollection = null;
+let chatCollection = null;
 let configCollection = null;
 let wishlistCollection = null;
 let diaryCollection = null;
@@ -129,6 +130,7 @@ if (!postgresURI && mongoURI && MongoClient) {
             dbClient = client;
             const db = client.db('love_cabin');
             messagesCollection = db.collection('messages');
+            chatCollection = db.collection('chat');
             configCollection = db.collection('config');
             wishlistCollection = db.collection('wishlist');
             diaryCollection = db.collection('diary');
@@ -167,7 +169,8 @@ function getDatabaseCollection(collectionName) {
         let elapsed = 0;
         const interval = setInterval(() => {
             let col = null;
-            if (collectionName === 'config') col = configCollection;
+            if (collectionName === 'chat') col = chatCollection;
+            else if (collectionName === 'config') col = configCollection;
             else if (collectionName === 'messages') col = messagesCollection;
             else if (collectionName === 'wishlist') col = wishlistCollection;
             else if (collectionName === 'diary') col = diaryCollection;

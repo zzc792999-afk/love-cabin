@@ -31,3 +31,14 @@
 #chat-emoji{position:absolute;bottom:100%;left:8px;padding:10px;background:var(--paper);border-radius:16px;box-shadow:0 4px 24px #49223a26}
 #chat-emoji:not([hidden]){display:grid;grid-template-columns:repeat(4,44px);gap:6px}
 @media(max-width:600px){.chat-room{height:clamp(280px,calc(100dvh - 205px),780px)}#chat-log{padding:12px}}
+#chat-form{align-items:flex-end;gap:6px;padding:10px}
+#chat-form textarea{min-height:44px;max-height:120px;line-height:22px;padding:10px 12px;overflow-y:auto;border-radius:18px}
+#chat-form .primary{height:44px;width:74px;padding:0;font-size:14px;transition:opacity .15s}
+#chat-form .primary:disabled{opacity:.46;cursor:default}
+#chat-form #chat-face{width:40px;height:44px;border-radius:50%;line-height:1}
+#chat-face[aria-expanded=true],#chat-emoji button:hover{background:var(--rose);border-radius:12px}
+#chat-form:has(#chat-limit:not([hidden])){padding-bottom:28px}
+#chat-limit{position:absolute;right:14px;bottom:4px;font-size:11px}
+#chat-log{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#chat-log .continued p{border-radius:16px}
+#chat-jump{min-height:40px;cursor:pointer}

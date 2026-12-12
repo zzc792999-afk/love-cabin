@@ -18,6 +18,27 @@ function navigate(){const id=location.hash.slice(1);const page=['today','memorie
 const chatForm=$('#chat-form'),inputChat=chatForm.querySelector('textarea'),logChat=$('#chat-log'),stateChat=$('#chat-state');
 let versionChat='',pendingChat,readingChat=false,chatRole,chatSession=0;
 const jumpChat=$('#chat-jump'),faces=$('#chat-emoji'),faceButton=$('#chat-face');
+const sendChat=chatForm.querySelector('.primary'),chatLimit=$('#chat-limit');
+let sendingChat=false,unreadChat=0;
+function sizeComposer(){
+ const follow=atEnd();
+ const remaining=inputChat.maxLength-inputChat.value.length;
+ chatLimit.hidden=remaining>100;
+ chatLimit.textContent='还可输入 '+remaining+' 字';
+ sendChat.disabled=sendingChat||!inputChat.value.trim();
+ if(!sendingChat)sendChat.textContent=pendingChat?.text===inputChat.value.trim()?'重试':'发送';
+ inputChat.style.height='auto';
+ inputChat.style.height=Math.min(120,inputChat.scrollHeight+2)+'px';
+ if(follow)logChat.scrollTop=logChat.scrollHeight;
+}
+inputChat.addEventListener('input',sizeComposer);
+sendChat.onmousedown=e=>{if(document.activeElement===inputChat)e.preventDefault()};
+document.addEventListener('pointerdown',e=>{
+ if(!faces.hidden&&!faces.contains(e.target)&&e.target!==faceButton)toggleFaces(false);
+});
+chatForm.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!faces.hidden){toggleFaces(false);faceButton.focus()}
+});
 function toggleFaces(open){
  faces.hidden=!open;faceButton.setAttribute('aria-expanded',String(open));
 }
@@ -29,16 +50,16 @@ for(const emoji of ['❤️','🥰','😘','🤗','🥺','😂','😴','🫶']){
  key.onclick=()=>{
   if(inputChat.value.length+emoji.length-inputChat.selectionEnd+inputChat.selectionStart<=1000)
    inputChat.setRangeText(emoji,inputChat.selectionStart,inputChat.selectionEnd,'end');
-  toggleFaces(false);inputChat.focus();
+  toggleFaces(false);sizeComposer();inputChat.focus();
  };
  faces.append(key);
 }
 function atEnd(){return logChat.scrollHeight-logChat.scrollTop-logChat.clientHeight<55}
-jumpChat.onclick=()=>{logChat.scrollTop=logChat.scrollHeight;jumpChat.hidden=true};
-logChat.onscroll=()=>{if(atEnd())jumpChat.hidden=true};
+jumpChat.onclick=()=>{unreadChat=0;logChat.scrollTop=logChat.scrollHeight;jumpChat.hidden=true};
+logChat.onscroll=()=>{if(atEnd()){unreadChat=0;jumpChat.hidden=true}};
 function clearChat(){
  toggleFaces(false);jumpChat.hidden=true;
- chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';
+ chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';unreadChat=0;sizeComposer();
 }
 function updateChat(){
  if(!isLoggedIn||!data||document.hidden||location.hash!=='#chat')return;
@@ -59,9 +80,15 @@ async function readChat(){
   const anchor=follow?null:[...logChat.children].find(n=>n.getBoundingClientRect().bottom>logChat.getBoundingClientRect().top);
   const y=anchor?.getBoundingClientRect().top;
   versionChat=result.version;
+  const existing=new Map([...logChat.children].map(n=>[n.id,n]));
   const nodes=[];
   let previous;
   for(const m of result.messages){
+   const old=existing.get(m.id);
+   if(old&&(previous?old.previousElementSibling?.id===previous.id:!old.previousElementSibling)){
+    nodes.push(old);previous=m;continue;
+   }
+   if(!old&&!follow&&m.role!==role)unreadChat++;
    const date=new Date(m.timestamp);
    const newDay=!previous||date.toDateString()!==new Date(previous.timestamp).toDateString();
    const pause=newDay||m.timestamp-previous.timestamp>=300000;
@@ -77,12 +104,18 @@ async function readChat(){
    bubble.textContent=m.text;bubble.title=name(m.role)+' · '+date.toLocaleString('zh-CN');
    row.append(bubble);nodes.push(row);previous=m;
   }
-  logChat.replaceChildren(...nodes);
+  if(!existing.size)logChat.replaceChildren();
+  const keep=new Set(nodes);
+  for(const row of existing.values())if(!keep.has(row))row.remove();
+  nodes.forEach((row,i)=>{
+   if(row!==logChat.children[i])logChat.insertBefore(row,logChat.children[i]||null);
+  });
   if(!nodes.length)logChat.textContent='还没有消息，跟对方打个招呼吧。';
   if(follow)jumpChat.click();
   else{
    const kept=anchor&&document.getElementById(anchor.id);
    if(kept)logChat.scrollTop+=kept.getBoundingClientRect().top-y;
+   jumpChat.textContent=unreadChat?unreadChat+' 条新消息 ↓':'回到底部 ↓';
    jumpChat.hidden=false;
   }
  }catch(e){if(session===chatSession)stateChat.textContent='暂时断开，正在重连…'}finally{readingChat=false}
@@ -92,18 +125,18 @@ chatForm.onsubmit=async e=>{
  if(!text||button.disabled)return;
  const session=chatSession;
  if(pendingChat?.text!==text)pendingChat={id:crypto.randomUUID(),role,text};
- button.disabled=true;button.textContent='发送中';
+ sendingChat=true;toggleFaces(false);button.disabled=true;button.textContent='发送中';
  try{
   await api('/v2/chat','POST',pendingChat);
   if(session!==chatSession)return;
   if(inputChat.value.trim()===text)inputChat.value='';
-  pendingChat=null;jumpChat.click();inputChat.focus();updateChat();
- }catch(err){toast(err.message)}finally{button.disabled=false;button.textContent='发送'}
+  pendingChat=null;jumpChat.click();if(location.hash==='#chat'&&document.activeElement===document.body)inputChat.focus({preventScroll:true});updateChat();
+ }catch(err){toast(err.message)}finally{sendingChat=false;sizeComposer()}
 };
 inputChat.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();chatForm.requestSubmit()}};
 setInterval(updateChat,2500);
 document.addEventListener('visibilitychange',updateChat);
-window.addEventListener('hashchange',()=>queueMicrotask(updateChat));
+window.addEventListener('hashchange',()=>requestAnimationFrame(()=>{toggleFaces(false);if(location.hash==='#chat'){sizeComposer();updateChat()}}));
 window.addEventListener('hashchange',()=>{navigate();window.scrollTo({top:0,behavior:'instant'})});navigate();
 function roleUI(){updateChat();$('#role-button').textContent='我是 '+name(role)+' ⇄';$('#greeting').textContent=name(role)+'，今天也想和你一起。'}
 $('#role-button').addEventListener('click',()=>{role=role==='shanshan'?'zuzhe':'shanshan';store.set('role',role);roleUI();toast('现在以 '+name(role)+' 的身份记录日常')});

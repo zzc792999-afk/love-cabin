@@ -17,7 +17,27 @@ all('[data-open]').forEach(b=>b.addEventListener('click',()=>open(b.dataset.open
 function navigate(){const id=location.hash.slice(1);const page=['today','memories','chat','letters','wishes','kitchen','settings'].includes(id)?id:'today';all('[data-panel]').forEach(n=>n.hidden=n.dataset.panel!==page);all('[data-page]').forEach(n=>{const active=n.dataset.page===page;n.classList.toggle('active',active);if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});document.title=({chat:'双人聊天',today:'今天',memories:'回忆相册',letters:'悄悄话',wishes:'心愿清单',kitchen:'两人食堂',settings:'小屋设置'}[page])+' · 时光小屋'}
 const chatForm=$('#chat-form'),inputChat=chatForm.querySelector('textarea'),logChat=$('#chat-log'),stateChat=$('#chat-state');
 let versionChat='',pendingChat,readingChat=false,chatRole,chatSession=0;
+const jumpChat=$('#chat-jump'),faces=$('#chat-emoji'),faceButton=$('#chat-face');
+function toggleFaces(open){
+ faces.hidden=!open;faceButton.setAttribute('aria-expanded',String(open));
+}
+faceButton.onclick=()=>toggleFaces(faces.hidden);
+inputChat.onfocus=()=>toggleFaces(false);
+for(const emoji of ['❤️','🥰','😘','🤗','🥺','😂','😴','🫶']){
+ const key=document.createElement('button');
+ key.type='button';key.textContent=emoji;
+ key.onclick=()=>{
+  if(inputChat.value.length+emoji.length-inputChat.selectionEnd+inputChat.selectionStart<=1000)
+   inputChat.setRangeText(emoji,inputChat.selectionStart,inputChat.selectionEnd,'end');
+  toggleFaces(false);inputChat.focus();
+ };
+ faces.append(key);
+}
+function atEnd(){return logChat.scrollHeight-logChat.scrollTop-logChat.clientHeight<55}
+jumpChat.onclick=()=>{logChat.scrollTop=logChat.scrollHeight;jumpChat.hidden=true};
+logChat.onscroll=()=>{if(atEnd())jumpChat.hidden=true};
 function clearChat(){
+ toggleFaces(false);jumpChat.hidden=true;
  chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';
 }
 function updateChat(){
@@ -33,23 +53,42 @@ async function readChat(){
  try{
   const result=await api('/v2/chat?version='+versionChat);
   if(session!==chatSession)return;
-  stateChat.textContent='我是 '+name(role)+' · 最近 100 条';
+  stateChat.textContent='我是 '+name(role)+' · 已连接';
   if(!result.messages)return;
-  const follow=!versionChat||logChat.scrollHeight-logChat.scrollTop-logChat.clientHeight<70;
+  const follow=!versionChat||atEnd();
+  const anchor=follow?null:[...logChat.children].find(n=>n.getBoundingClientRect().bottom>logChat.getBoundingClientRect().top);
+  const y=anchor?.getBoundingClientRect().top;
   versionChat=result.version;
-  const nodes=result.messages.map(m=>{
-   const row=document.createElement('div'),time=document.createElement('small'),bubble=document.createElement('p');
-   row.className=m.role===role?'mine':'';
-   time.textContent=name(m.role)+'  '+new Date(m.timestamp).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
-   bubble.textContent=m.text;row.append(time,bubble);return row;
-  });
+  const nodes=[];
+  let previous;
+  for(const m of result.messages){
+   const date=new Date(m.timestamp);
+   const newDay=!previous||date.toDateString()!==new Date(previous.timestamp).toDateString();
+   const pause=newDay||m.timestamp-previous.timestamp>=300000;
+   const row=document.createElement('div'),bubble=document.createElement('p');
+   row.id=m.id;
+   row.classList.toggle('mine',m.role===role);
+   if(pause){
+    const time=document.createElement('small');
+    const day=date.toDateString()===new Date().toDateString()?'今天':date.toLocaleDateString('zh-CN');
+    time.textContent=day+'  '+date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    row.append(time);
+   }else if(previous.role===m.role)row.classList.add('continued');
+   bubble.textContent=m.text;bubble.title=name(m.role)+' · '+date.toLocaleString('zh-CN');
+   row.append(bubble);nodes.push(row);previous=m;
+  }
   logChat.replaceChildren(...nodes);
   if(!nodes.length)logChat.textContent='还没有消息，跟对方打个招呼吧。';
-  if(follow)logChat.scrollTop=logChat.scrollHeight;
+  if(follow)jumpChat.click();
+  else{
+   const kept=anchor&&document.getElementById(anchor.id);
+   if(kept)logChat.scrollTop+=kept.getBoundingClientRect().top-y;
+   jumpChat.hidden=false;
+  }
  }catch(e){if(session===chatSession)stateChat.textContent='暂时断开，正在重连…'}finally{readingChat=false}
 }
 chatForm.onsubmit=async e=>{
- e.preventDefault();const text=inputChat.value.trim(),button=chatForm.querySelector('button');
+ e.preventDefault();const text=inputChat.value.trim(),button=chatForm.querySelector('.primary');
  if(!text||button.disabled)return;
  const session=chatSession;
  if(pendingChat?.text!==text)pendingChat={id:crypto.randomUUID(),role,text};
@@ -58,7 +97,7 @@ chatForm.onsubmit=async e=>{
   await api('/v2/chat','POST',pendingChat);
   if(session!==chatSession)return;
   if(inputChat.value.trim()===text)inputChat.value='';
-  pendingChat=null;logChat.scrollTop=logChat.scrollHeight;updateChat();
+  pendingChat=null;jumpChat.click();inputChat.focus();updateChat();
  }catch(err){toast(err.message)}finally{button.disabled=false;button.textContent='发送'}
 };
 inputChat.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();chatForm.requestSubmit()}};

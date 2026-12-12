@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>珊珊，圣诞快乐！ · 2026</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102e3b;color:#fff5d9;font:16px Georgia,"Songti SC",SimSun,serif;text-align:center}main{min-height:100svh;background:radial-gradient(ellipse at 50% 63%,#42717a,#173d50 55%,#0b2433);overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:space-between}nav,header,footer{position:relative;z-index:2}nav{display:flex;justify-content:space-between;align-items:center;padding:18px 5vw;font:14px system-ui}a,button{color:inherit;text-decoration:none;cursor:pointer;background:none;border:0;font:inherit;padding:10px}button:hover,a:hover{color:#ffce82}header{pointer-events:none}small{letter-spacing:.28em;color:#f2ca8c;font-size:12px}h1{font-size:clamp(32px,5vw,66px);letter-spacing:.06em;font-weight:400;margin:14px 0 8px}p{line-height:1.9;margin:8px 0}header p{color:#d5e6e5;letter-spacing:.1em;font-size:15px}
+#scene{position:relative;width:min(100%,1190px);margin:auto;aspect-ratio:1100/477}svg{width:100%;display:block;overflow:visible}#sky{position:absolute;inset:0;pointer-events:none}i{position:absolute;border-radius:100%;background:white;animation:fall linear infinite}@keyframes fall{from{transform:translateY(-12vh)}to{transform:translate(38px,110vh)}}.gift,#star{position:absolute;transform:translate(-50%,-50%);padding:0;transition:.3s}.gift:hover,#star:hover{transform:translate(-50%,-58%) rotate(-5deg)}.gift{width:7%;top:88%}.gift.used{filter:saturate(.5)}.used:after{content:'✓';position:absolute;left:38%;top:48%;color:white;text-shadow:0 1px 3px #493128}#star{width:8%;left:50%;top:10%;filter:drop-shadow(0 0 9px #ffc34a)}#lights{opacity:.22;transition:opacity .8s}.lit #lights{opacity:1;filter:drop-shadow(0 0 6px #ffbd59)}.lit #star{filter:drop-shadow(0 0 18px #ffb828)}footer{background:#dbeaf0;color:#23404a;padding:14px 12px 32px;box-shadow:0 100px #dbeaf0}#action,dialog button{background:#983c36;color:#fff8df;border-radius:40px;padding:14px 32px;letter-spacing:.08em}#hint{font:14px/2 system-ui;margin-bottom:12px}dialog{width:min(410px,90%);color:#293f3d;background:#fff8e6;padding:34px 25px;border:7px double #d9bf92;transform:rotate(-1deg)}dialog::backdrop{background:#061c2ac9}dialog small{color:#953933}dialog p{white-space:pre-line;margin:21px auto;text-align:left;max-width:300px}h2{font-weight:400}#close{min-width:130px}
+@media(max-width:700px){#scene{width:158%;margin:auto -29%}nav{padding:12px}header{padding:20px 0}header p{font-size:13px}.gift{min-width:43px}footer{padding-top:24px;padding-bottom:42px}#star{min-width:48px}}
+@media(prefers-reduced-motion:reduce){i{animation:none}*{transition:none!important}}
+
+#tree{position:absolute;left:30%;width:40%;top:0;height:94%;pointer-events:none;transform-origin:50% 96%;animation:breathe 5s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:rotate(-.6deg)}to{transform:rotate(.6deg)}}
+#star{width:6.5%;top:11%;filter:drop-shadow(0 0 6px #ffca65)}
+.lit #star svg{animation:pulse 2s ease-in-out infinite alternate}
+@keyframes pulse{to{filter:brightness(1.3);transform:scale(1.09)}}
+#sky{z-index:1;opacity:.7}#scene{isolation:isolate}
+@media(prefers-reduced-motion:reduce){#tree,.lit #star svg{animation:none}}
+#scene:after{content:"";position:absolute;top:calc(100% - 1px);left:-100vw;width:300vw;height:100vh;background:#dbeaf0;pointer-events:none}
+@media(max-width:700px){#scene{width:180%;margin:auto -40% 0}footer{padding-bottom:max(42px,env(safe-area-inset-bottom))}header{margin:auto 0}}
+</style>
+<main><div id="sky"></div><nav><a href="https://love-cabin.onrender.com/">‹ 回小屋</a><button id="music">♫　听八音盒</button></nav>
+<header><small>DECEMBER · 25 · 2026</small><h1>珊珊，圣诞快乐！</h1><p>今年的圣诞树，最后一颗星留给你点。</p></header>
+<div id="scene">
+<svg viewBox="0 0 1100 477" aria-hidden="true">
+<defs>
+<radialGradient id="halo"><stop stop-color="#ffdd98" stop-opacity=".6"/><stop offset="1" stop-color="#ffdc89" stop-opacity="0"/></radialGradient>
+<g id="pine"><path fill="#163c40" d="M0 0L-31 70H-19L-50 121H-32L-66 177Q0 197 66 177L32 121H50L19 70H31Z"/><path fill="#a8ced6" d="M0 0L-30 68Q-4 67 4 45L30 68ZM-21 74L-49 120Q-11 115 0 91Q19 115 48 120L20 74Q0 95-21 74M-34 125L-65 177Q-30 173-12 145Q22 173 64 177L34 125Q9 151-34 125"/></g>
+</defs>
+<circle cx="791" cy="78" r="98" fill="url(#halo)"/><circle cx="791" cy="78" r="36" fill="#fff1c3"/>
+<path fill="#416878" d="M-600 300Q-80 38 330 253T905 176T1700 270V477H-600Z"/>
+<g id="woods"></g>
+<path fill="#abcdd9" d="M-600 316Q0 228 412 352T1700 255V477H-600Z"/>
+<g transform="translate(221 215)">
+<path stroke="#c3d8dd" fill="none" opacity=".35" stroke-width="10" stroke-linecap="round" d="M172 1Q144-29 183-48T178-100"/>
+<path fill="#874d3d" d="M0 53H204V152H0ZM155 25V-12H183V45"/>
+<path fill="#663c32" d="M0 53L62-15L125 53V152H0Z"/>
+<path fill="#a04839" d="M62-15H162L219 54H120Z"/>
+<path fill="none" stroke="#edf6f5" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" d="M-10 57L62-18H163L218 50H122L62-18"/>
+<circle cx="101" cy="100" r="117" fill="url(#halo)"/>
+<path fill="#492f29" d="M44 151V77Q62 59 80 77V151Z"/><path fill="#ffd475" d="M51 81H73V113H51ZM141 76H186V116H141Z"/><path stroke="#754537" stroke-width="4" d="M163 76V116M141 96H186M62 81V113"/>
+</g>
+<path fill="#e8f2f4" d="M-600 400Q-10 306 350 358T880 342T1700 390V477H-600Z"/>
+<path fill="#dbeaf0" d="M-600 432Q-10 367 364 422T900 390T1700 430V477H-600Z"/>
+<ellipse cx="550" cy="410" rx="196" ry="23" fill="#b4d1da"/>
+<path fill="#684035" d="M531 330H569V424H531Z"/>
+
+<g transform="translate(744 329)" stroke="#62463d" stroke-width="3" fill="#fff9e7">
+<ellipse cy="56" rx="30" ry="36"/><ellipse cx="-16" cy="-22" rx="11" ry="35" transform="rotate(-12)"/><ellipse cx="15" cy="-21" rx="11" ry="35" transform="rotate(12)"/><ellipse cy="15" rx="37" ry="30"/><path stroke="#c74c49" stroke-width="11" d="M-25 40Q0 49 28 38M15 43L28 76"/><path stroke-linecap="round" stroke-width="7" d="M-17 12v2M5 12v2"/><path fill="#e99583" stroke="none" d="M-12 19H0L-6 25Z"/></g>
+<g transform="translate(361 348)" stroke="#49372d" stroke-width="3" fill="#c18a60">
+<ellipse cy="42" rx="35" ry="32"/><path fill="#ffe5a9" d="M-34 2Q-53-8-41-29Q-31-9-14-15H16Q34-9 42-29Q54-6 33 3Z"/><ellipse rx="42" ry="34"/><path fill="#fff1d1" stroke="none" d="M-18-28Q0-36 13-29L3 10H-8Z"/><ellipse cy="15" rx="27" ry="16" fill="#efba94"/><path stroke-width="7" stroke-linecap="round" d="M-14-6v2M18-6v2M-7 14h1M9 14h1"/><path stroke="#a33131" stroke-width="12" d="M-27 31Q0 41 28 30"/></g>
+</svg>
+<canvas id="tree" width="1100" height="1120"></canvas><button id="star" aria-label="点亮树顶的星星"><svg viewBox="-50 -50 100 100" id="jewel"></svg></button>
+</div>
+<footer><div id="hint" aria-live="polite">笨笨牛给珊珊兔留了三份礼物</div><button id="action">点亮圣诞树</button></footer></main>
+<dialog id="note"><small id="label"></small><h2 id="title"></h2><p id="copy"></p><button id="close">收好</button></dialog>
+<script>
+const $=id=>document.getElementById(id),scene=$('scene');
+for(let j=0;j<88;j++)$('sky').insertAdjacentHTML('beforeend','<i style="left:'+Math.random()*100+'%;top:'+Math.random()*90+'%;width:'+ (2+j%3)+'px;aspect-ratio:1;opacity:'+(.25+Math.random()*.6)+';animation-duration:'+(8+j%11)+'s;animation-delay:-'+j+'s"></i>');
+for(let j=-10;j<31;j++)$('woods').innerHTML+='<use href="#pine" transform="translate('+j*57+' '+(135+47*Math.sin(j*6.8))+') scale('+(1.1+.18*Math.cos(j*5))+')" opacity=".74"/>';
+const tickets=[['奶茶我请','口味你挑，甜度你定。\n把这张券发给我就算下单了。'],['再听一遍','挑一首你最近总在听的歌。\n我们一起从头听到尾，然后换我放一首给你。'],['合照一张','下次见面，我们拍一张圣诞合照吧。\n就算那时候已经过完圣诞，也算数。']];
+let on=false,seen=new Set(),ctx,timer;
+function ding(n){try{ctx??=new AudioContext();ctx.resume();let o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=523.25*2**(n/12);o.connect(g).connect(ctx.destination);g.gain.setValueAtTime(.09,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.4);o.start();o.stop(ctx.currentTime+1.5)}catch{}}
+
+
+const canvas=$('tree'),paint=canvas.getContext('2d'),layer=document.createElement('canvas');
+layer.width=1100;layer.height=1120;
+const c=layer.getContext('2d'),tau=2*Math.PI;
+let seed=251226;
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+function dot(g,x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,tau);g.fill()}
+function glow(g,x,y,r,col){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,'rgba(255,170,48,0)');dot(g,x,y,r,grad)}
+function stroke(x,y,a,b,col,w){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.lineWidth=w;c.strokeStyle=col;c.stroke()}
+c.scale(2.5,2.5);c.translate(220,0);c.lineCap='round';
+glow(c,0,88,88,'#ffde8d80');
+for(let i=0;i<10;i++){
+ const pt=k=>[Math.sin(k*tau/10)*(k%2?19:44),-Math.cos(k*tau/10)*(k%2?19:44)].join(',');
+ $('jewel').innerHTML+='<polygon points="0,0 '+pt(i)+' '+pt(i+1)+'" fill="'+(i%2?'#eaa03d':'#fff2ad')+'" stroke="#ffe394" stroke-width=".6"/>';
+}
+const lamps=[];
+for(let tier=15;tier>=0;tier--){
+ const t=tier/15,y=94+t*285,w=16+141*t;
+ for(let j=0;j<55;j++){
+ let f=(j%2?1:-1)*(1-j/56),x=w*f*(.9+.21*rand()),end=y+18*(1-f*f)+rand()*13,start=y-32-t*40;
+ let shade=rand(),base=shade<.3?'#062d2b':shade<.7?'#0c4137':'#115347';
+ stroke(0,start,x,end,base,6+t*6);
+ for(let q=0;q<28;q++){
+ let u=.26+.74*rand(),a=x*u,b=start+(end-start)*u,len=5+rand()*14,dx=(f+(rand()-.5)*1.35)*len,dy=(rand()-.22)*len;
+ stroke(a,b,a+dx,b+dy,base,3);
+ for(let z=0;z<7;z++){
+ let v=rand(),xx=a+v*dx,yy=b+v*dy;
+ stroke(xx,yy,xx+f*6+(rand()-.5)*11,yy+rand()*10-6,rand()<.24?(shade>.6?'#55957a':'#28725b'):base,.45+rand()*.85)
+ }
+ }
+ if(rand()<.35)for(let k=0;k<13;k++)dot(c,x+(rand()-.5)*14,end-6+rand()*4,rand()*1.6,'#dcf6ec94');
+ }
+}
+for(let row=0;row<6;row++){
+ let w=142-row*23,y=353-row*50;
+ c.beginPath();
+ for(let i=0;i<=60;i++){
+ let t=i/60,a=t*Math.PI,x=-Math.cos(a)*w,b=y+24*Math.sin(a)-t*26;
+ c.lineTo(x,b);
+ if(i%(row<3?2:3)===0)lamps.push([x,b,(row+t)/6,rand()*6,1.3+rand()*1.25]);
+ }
+ c.strokeStyle='#c8a053bd';c.lineWidth=1;c.stroke();
+}
+for(let j=0;j<43;j++){
+ let t=Math.sqrt((j+2)/45),x=(j*.618034%1*2-1)*132*t,y=94+t*286,r=4+rand()*5;
+ let colors=[['#fff0af','#dda343','#76400a'],['#ffc6a6','#bf3030','#520c20'],['#fff','#d7e6dd','#638882']][j%3];
+ stroke(x,y-r,x,y-r-6,'#d6b765',1);stroke(x-1,y-r,x+1,y-r,'#f2c977',3);
+ let g=c.createRadialGradient(x-r*.37,y-r*.52,0,x,y,r);
+ colors.forEach((v,k)=>g.addColorStop(k/2,v));dot(c,x,y,r,g);dot(c,x-r*.37,y-r*.49,r*.18,'#fff9e6');
+}
+for(let i=0;i<140;i++){let t=Math.sqrt(rand());lamps.push([(rand()-.5)*278*t,91+290*t,1-t,rand()*6,.65+rand()*.84])}
+paint.scale(2.5,2.5);paint.translate(220,0);
+let began=0,last=-100;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawTree(now){
+ if(on&&!still)requestAnimationFrame(drawTree);
+ if(now-last<40&&!still)return;last=now;
+ paint.clearRect(-220,0,440,448);paint.drawImage(layer,-220,0,440,448);
+ for(const [x,y,t,p,r] of lamps){
+ let v=on?(still?1:Math.min(1,Math.max(0,(now-began-2200*t)/350))):0;
+ let power=.23+v*(.63+.14*Math.sin(now*.003+p));
+ paint.globalAlpha=power;
+ glow(paint,x,y,r*8,'#ffad32b0');dot(paint,x,y,r,'#fff1af');
+ if(power>.92&&r>1.9){paint.fillStyle='#fffbd8';paint.fillRect(x-.4,y-6,.8,12);paint.fillRect(x-4,y-.4,8,.8)}
+ }
+ paint.globalAlpha=1;
+}
+function ignite(){began=performance.now();drawTree(began)}
+drawTree(0);
+let bus,step=0,chosen=false;
+const tune='444-444-47024---55555444422427--444-444-47024---5555544477520---';
+const chords={C:[0,4,7],F:[5,9,12],G:[-5,-1,2],D:[2,6,9]};
+function tone(n,amp,len,ratio=1){
+ const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+ o.frequency.value=523.25*2**(n/12)*ratio;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.012);g.gain.exponentialRampToValueAtTime(.00001,t+len);
+ o.connect(g).connect(bus);o.start(t);o.stop(t+len+.02);
+}
+function beat(){
+ const n=tune[step],ch=chords['CCCCFCDGCCCCFCGC'[step>>2]];
+ if(n!=='-'){tone(+n,.105,1.35);tone(+n,.026,.55,2.01);tone(+n,.012,.28,3.99)}
+ if(step%4===0)tone(ch[0]-24,.094,1.55);
+ if(step%2===1){ch.forEach(k=>tone(k-12,.03,.72));[6.1,8.2,9.6,11.9].forEach(q=>tone(0,.006,.14,q))}
+ step=(step+1)%tune.length;
+}
+function playSong(){
+ try{ctx??=new AudioContext();ctx.resume();bus=ctx.createGain();bus.connect(ctx.destination);
+ beat();timer=setInterval(beat,265);$('music').textContent='Ⅱ 暂停音乐'}
+ catch{$('music').textContent='音乐暂不可用'}
+}
+$('music').textContent='♫ 铃儿响叮当';
+$('music').onclick=()=>{chosen=true;if(!timer)return playSong();clearInterval(timer);timer=null;bus.disconnect();$('music').textContent='♫ 继续播放'};
+scene.addEventListener('click',e=>{if(e.target.closest('button')&&!chosen&&!on)playSong()},true);
+$('action').addEventListener('click',()=>{if(!chosen&&!on)playSong()},true);
+function light(){on=true;ignite();scene.classList.add('lit');$('hint').textContent='点一下树下的礼物，看看里面装了什么';$('action').textContent='拆第一份礼物';[0,4,7,12].forEach((n,i)=>setTimeout(()=>ding(n),140*i))}
+function show(label,title,copy){$('label').textContent=label;$('title').textContent=title;$('copy').textContent=copy;$('note').showModal()}
+function openGift(i){if(!on)light();seen.add(i);let b=document.querySelectorAll('.gift')[i];b.classList.add('used');ding(i*4);show('圣诞兑换券　0'+(i+1),...tickets[i]);$('hint').textContent=seen.size===3?'三张券都归你了。还有一封信。':'已拆开 '+seen.size+' / 3 份礼物';$('action').textContent=seen.size===3?'读哲哲的信':'拆下一份礼物'}
+['#b83e38','#ce9140','#37756a'].forEach((c,i)=>scene.insertAdjacentHTML('beforeend','<button class="gift" style="left:'+(41+i*9)+'%" aria-label="第'+(i+1)+'份礼物" onclick="openGift('+i+')"><svg viewBox="0 0 80 85"><path d="M40 27Q3 18 19 6Q32 1 40 27Q48 1 62 6Q76 18 40 27" fill="none" stroke="#ffe4a2" stroke-width="6"/><rect x="6" y="29" width="68" height="50" rx="3" fill="'+c+'"/><path fill="#0002" d="M6 38H74V45H6Z"/><rect x="2" y="24" width="76" height="15" rx="2" fill="'+c+'"/><path fill="#ffe4a2" d="M34 24H46V79H34Z"/></svg></button>'));
+$('star').onclick=()=>on?ding(12):light();
+$('action').onclick=()=>{if(!on)return light();if(seen.size<3)return openGift([0,1,2].find(i=>!seen.has(i)));show('2026.12.25','珊珊，圣诞快乐呀','这棵树我改了好几遍。刚开始它就杵在那儿，我看了半天，还是觉得差点意思。后来让它晃了晃，又把灯一圈一圈绕上去。\n\n其实我最想看的，是你点亮它的时候，脸上会不会偷偷笑一下。\n\n还有，奶茶那张券不用给我发截图啦。下次见面你直接说想喝什么就行。我也想跟你拍张合照，拍完记得发我一份。\n\n珊珊，我想你了。\n\n你的笨笨牛，哲哲')};
+$('close').onclick=()=>$('note').close();
+</script></html>

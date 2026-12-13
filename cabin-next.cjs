@@ -92,6 +92,13 @@ function createNext(getCollection,options={}){
     }
     const b=req.method==='POST'?await readJson(req,p==='/api/v2/chat'?950000:12000):{};
     if(req.method==='POST'&&!roleOK(b.role))return bad();
+    if(p==='/api/v2/chat/pat-settings'&&req.method==='POST'){
+     const key='profile_'+b.role;
+     if(b.suffix===undefined)return send(res,200,{suffix:(await media.findOne({id:key}))?.suffix||''}),true;
+     if(typeof b.suffix!=='string'||b.suffix.length>40||/[\r\n]/.test(b.suffix))return bad();
+     await put(key,{suffix:b.suffix.trim()});
+     return send(res,200,{success:true}),true;
+    }
     if(p==='/api/v2/chat/recall'&&req.method==='POST'){
      if(!validId(b.id))return bad();
      const m=await db.findOne({id:b.id});
@@ -102,7 +109,8 @@ function createNext(getCollection,options={}){
     }
     if(p==='/api/v2/chat'&&req.method==='POST'){
      const kind=b.kind??'text',text=typeof b.text==='string'?b.text.trim():'';
-     if(!['text','photo','heart','avatar'].includes(kind)||text.length>1000||(kind==='text'&&!text))return bad();
+     if(!['text','photo','heart','avatar','pat'].includes(kind)||text.length>1000||(kind==='text'&&!text))return bad();
+     if(kind==='pat'&&(text||b.reply||b.image))return bad();
      if(typeof b.id!=='string'||!validId('chat_'+b.id))return bad();
      const id='chat_'+b.id;
      if(b.reply&&(!validId(b.reply)||!await db.findOne({id:b.reply})))return bad();
@@ -118,6 +126,10 @@ function createNext(getCollection,options={}){
       await put('image_'+id,{bytes});
      }
      const msg={id,role:b.role,text,kind,owner,reply:b.reply||null,timestamp:now};
+     if(kind==='pat'){
+      const recipient=b.role==='zuzhe'?'shanshan':'zuzhe';
+      msg.suffix=(await media.findOne({id:'profile_'+recipient}))?.suffix||'';
+     }
      if(chat){
       try{await chat.insertOne({...msg,_id:id})}catch(e){if(e.code!==11000)throw e}
      }else if(!await fallback.findOne({id}))await fallback.updateOne({id},{$set:{...msg,type:'chat'}});
@@ -125,7 +137,7 @@ function createNext(getCollection,options={}){
     }
     if((p==='/api/v2/chat'&&req.method==='GET')||(p==='/api/v2/chat/sync'&&req.method==='POST')){
      const rows=chat?await chat.find({}).sort({timestamp:-1}).limit(100).toArray():(await fallback.find({type:'chat'}).toArray()).slice(-100).reverse();
-     const messages=rows.reverse().map(m=>({id:m.id,role:m.role,text:m.text,timestamp:m.timestamp,kind:m.kind||'text',reply:m.reply,own:m.owner===owner}));
+     const messages=rows.reverse().map(m=>({id:m.id,role:m.role,text:m.text,timestamp:m.timestamp,kind:m.kind||'text',suffix:m.kind==='pat'?m.suffix:undefined,reply:m.reply,own:m.owner===owner}));
      const version=hash(JSON.stringify(messages)),out={version};
      if((b.version||url.searchParams.get('version'))!==version)out.messages=messages;
      if(b.role){

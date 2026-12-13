@@ -24,6 +24,18 @@ test('private cabin login, revocation, shared moods/events and atomic wishlist e
  const images=(await sync(a,'zuzhe')).data.messages;
  assert.equal(images.at(-1).reply,mid);
  assert.equal(images.at(-1).image,undefined);
+ const prefs=(client,role,suffix)=>client('/api/v2/chat/pat-settings','POST',{role,suffix});
+ await prefs(a,'zuzhe','的肩膀');
+ await prefs(b,'shanshan','的头');
+ const pat={id:crypto.randomUUID(),role:'shanshan',kind:'pat'};
+ assert.equal((await b('/api/v2/chat','POST',{...pat,text:'invalid'})).status,400);
+ assert.equal((await b('/api/v2/chat','POST',pat)).status,200);
+ await prefs(a,'zuzhe','');
+ assert.equal((await prefs(a,'zuzhe')).data.suffix,'');
+ assert.equal((await prefs(b,'shanshan')).data.suffix,'的头');
+ const savedPat=(await sync(a,'zuzhe')).data.messages.at(-1);
+ assert.equal(savedPat.kind,'pat');
+ assert.equal(savedPat.suffix,'的肩膀');
  assert.equal((await a('/api/v2/chat/recall','POST',{role:msg.role,id:mid})).status,200);
  assert.equal((await sync(b,'shanshan')).data.messages[0].text,'');
  assert.equal((await a('/api/messages')).status,200);

@@ -69,3 +69,15 @@
 @media(prefers-reduced-motion:no-preference){.love-note{animation:chatPulse .55s ease-in-out 2}}
 @keyframes chatPulse{50%{transform:scale(1.08)}}
 @media(max-width:480px){.chat-room header{gap:7px;padding:11px 10px}.chat-avatar{width:32px;height:32px}#chat-heart{padding:7px 8px;font-size:12px}#chat-form{gap:2px;padding:8px 5px}#chat-form .primary{width:58px}#chat-form #chat-face{width:35px}#chat-form textarea{padding-inline:8px}}
+
+#peer-avatar{touch-action:manipulation;user-select:none;cursor:pointer}
+#peer-avatar img{pointer-events:none}
+#peer-avatar,#my-avatar{transform-origin:50% 85%}
+#chat-log .chat-pat{align-items:center;margin:12px 0}
+#chat-log .chat-pat p{margin:0;padding:3px 10px;background:none;color:var(--muted);font-size:12px;text-align:center;box-shadow:none;cursor:default}
+
+.pat-line{display:flex;align-items:center;gap:6px}
+#pat-edit{flex:none;padding:3px 0;background:none;color:var(--coral);font-size:11px;border:none}
+#pat-form>div{display:flex;align-items:center;justify-content:flex-end;gap:20px}
+#pat-example{overflow-wrap:anywhere;padding:12px;background:var(--rose);border-radius:12px}
+@media(max-width:480px){.pat-line{align-items:flex-start;flex-direction:column;gap:0}.pat-line strong{max-width:100%}#pat-edit{padding:0 0 2px}}

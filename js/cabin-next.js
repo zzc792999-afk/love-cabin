@@ -21,7 +21,60 @@ const jumpChat=$('#chat-jump'),faces=$('#chat-emoji'),faceButton=$('#chat-face')
 const sendChat=chatForm.querySelector('.primary'),chatLimit=$('#chat-limit');
 let chatRows=[],quoteId=null,photoData='',typingUntil=0,serverOffset=0,uploadMode='',chatRead=0;
 const previewChat=$('#chat-preview'),fileChat=$('#chat-file');
-const describeChat=m=>!m?'消息已超出最近 100 条':m.kind==='recalled'?'消息已撤回':m.kind==='heart'?'♥ 想你了':m.kind==='photo'?'[图片] '+m.text:m.text;
+const peerButton=$('#peer-avatar');
+let patTimer,patBusy=false,patTime=0;
+function shakeAvatar(el){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ el.animate([0,-13,11,-8,6,-3,0].map(angle=>({transform:'rotate('+angle+'deg)'})),{duration:530,easing:'ease-out'});
+}
+peerButton.onclick=async e=>{
+ if(patBusy||!isLoggedIn||role!==chatRole)return;
+ const now=Date.now();
+ if(e.detail!==0&&now-patTime>420){
+  patTime=now;
+  clearTimeout(patTimer);
+  patTimer=setTimeout(()=>toast('双击头像，拍一拍'+name(role==='zuzhe'?'shanshan':'zuzhe')),430);
+  return;
+ }
+ clearTimeout(patTimer);patTime=0;patBusy=true;
+ const session=chatSession;
+ shakeAvatar(peerButton);
+ try{
+  await api('/v2/chat','POST',{id:crypto.randomUUID(),role,kind:'pat'});
+  if(session===chatSession){jumpChat.click();updateChat()}
+ }catch(err){toast(err.message)}
+ finally{setTimeout(()=>{patBusy=false},900)}
+};
+const patInput=$('#pat-input'),patDialog=$('#pat-dialog'),patEdit=$('#pat-edit');
+let patOwner;
+patInput.oninput=()=>{
+ $('#pat-example').textContent='对方看到：我拍了拍「'+name(patOwner)+'」'+patInput.value.trim();
+};
+patEdit.onclick=async()=>{
+ patEdit.disabled=true;
+ const session=chatSession;
+ patOwner=role;
+ try{
+  const settings=await api('/v2/chat/pat-settings','POST',{role:patOwner});
+  if(session!==chatSession||role!==patOwner||location.hash!=='#chat')return;
+  $('#pat-heading').textContent=name(patOwner)+'的拍一拍';
+  patInput.value=settings.suffix;patInput.oninput();open('pat-dialog');
+ }catch(err){toast(err.message)}finally{patEdit.disabled=false}
+};
+$('#pat-form').onsubmit=async e=>{
+ e.preventDefault();
+ const save=e.currentTarget.querySelector('[type=submit]');
+ if(save.disabled||role!==patOwner)return;
+ save.disabled=true;
+ try{
+  await api('/v2/chat/pat-settings','POST',{role:patOwner,suffix:patInput.value.trim()});
+  patDialog.close();toast('拍一拍文案已保存');
+ }catch(err){$('#pat-example').textContent=err.message}finally{save.disabled=false}
+};
+function patText(m){
+ return (m.role===role?'我拍了拍「'+name(role==='zuzhe'?'shanshan':'zuzhe')+'」':'「'+name(m.role)+'」拍了拍我')+(m.suffix||'');
+}
+const describeChat=m=>m?.kind==='pat'?patText(m):!m?'消息已超出最近 100 条':m.kind==='recalled'?'消息已撤回':m.kind==='heart'?'♥ 想你了':m.kind==='photo'?'[图片] '+m.text:m.text;
 function showPreview(){
  const quoted=chatRows.find(m=>m.id===quoteId);
  previewChat.hidden=!photoData&&!quoteId;
@@ -146,6 +199,7 @@ jumpChat.onclick=()=>{unreadChat=0;logChat.scrollTop=logChat.scrollHeight;jumpCh
 logChat.onscroll=()=>{if(atEnd()){unreadChat=0;jumpChat.hidden=true}};
 function clearChat(){
  toggleFaces(false);jumpChat.hidden=true;
+ clearTimeout(patTimer);patTime=0;
  chatRows=[];photoData='';quoteId=null;typingUntil=0;chatRead=0;showPreview();
  for(const el of [$('#my-avatar'),$('#peer-avatar')]){el.replaceChildren();delete el.dataset.key}
  chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';unreadChat=0;sizeComposer();
@@ -173,6 +227,11 @@ async function readChat(){
   if(!result.messages)showRead();
   if(!result.messages)return;
   const follow=!versionChat||atEnd();
+  const incomingPat=result.messages.findLast(m=>m.kind==='pat'&&m.role!==role&&result.now-m.timestamp<10000&&!chatRows.some(old=>old.id===m.id));
+  if(versionChat&&incomingPat&&location.hash==='#chat'&&!document.hidden){
+   shakeAvatar($('#my-avatar'));
+   if(!follow)toast(patText(incomingPat));
+  }
   const anchor=follow?null:[...logChat.children].find(n=>n.getBoundingClientRect().bottom>logChat.getBoundingClientRect().top);
   const y=anchor?.getBoundingClientRect().top;
   const changed=new Set(result.messages.filter(m=>chatRows.some(o=>o.id===m.id&&o.kind!==m.kind)).map(m=>m.id));
@@ -199,8 +258,13 @@ async function readChat(){
     const day=date.toDateString()===new Date().toDateString()?'今天':date.toLocaleDateString('zh-CN');
     time.textContent=day+'  '+date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
     row.append(time);
-   }else if(previous.role===m.role)row.classList.add('continued');
+   }else if(previous.kind!=='pat'&&m.kind!=='pat'&&previous.role===m.role)row.classList.add('continued');
    bubble.textContent=m.text;bubble.title=name(m.role)+' · '+date.toLocaleString('zh-CN');
+   if(m.kind==='pat'){
+    row.classList.add('chat-pat');
+    bubble.textContent=patText(m);bubble.title=date.toLocaleString('zh-CN');
+    row.append(bubble);nodes.push(row);previous=m;continue;
+   }
    decorateMessage(row,m,bubble);
    if(m.kind==='recalled')row.append(bubble);
    if(m.kind==='photo'){
@@ -226,7 +290,7 @@ async function readChat(){
  }catch(e){if(session===chatSession)stateChat.textContent='暂时断开，正在重连…'}finally{readingChat=false}
 }
 function showRead(){
- const last=chatRows.findLast(m=>m.role===role&&m.kind!=='recalled');
+ const last=chatRows.findLast(m=>m.role===role&&m.kind!=='recalled'&&m.kind!=='pat');
  const previous=logChat.querySelector('.chat-receipt');
  if(previous&&previous.parentNode.id!==last?.id)previous.remove();
  if(!last)return;

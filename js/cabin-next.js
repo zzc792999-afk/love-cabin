@@ -19,19 +19,106 @@ const chatForm=$('#chat-form'),inputChat=chatForm.querySelector('textarea'),logC
 let versionChat='',pendingChat,readingChat=false,chatRole,chatSession=0;
 const jumpChat=$('#chat-jump'),faces=$('#chat-emoji'),faceButton=$('#chat-face');
 const sendChat=chatForm.querySelector('.primary'),chatLimit=$('#chat-limit');
+let chatRows=[],quoteId=null,photoData='',typingUntil=0,serverOffset=0,uploadMode='',chatRead=0;
+const previewChat=$('#chat-preview'),fileChat=$('#chat-file');
+const describeChat=m=>!m?'消息已超出最近 100 条':m.kind==='recalled'?'消息已撤回':m.kind==='heart'?'♥ 想你了':m.kind==='photo'?'[图片] '+m.text:m.text;
+function showPreview(){
+ const quoted=chatRows.find(m=>m.id===quoteId);
+ previewChat.hidden=!photoData&&!quoteId;
+ previewChat.querySelector('span').textContent=quoteId?'回复 '+(quoted?name(quoted.role)+'：':'')+describeChat(quoted):'图片 · 可以加一句话';
+ const img=previewChat.querySelector('img');
+ img.hidden=!photoData;
+ if(photoData)img.src=photoData;else img.removeAttribute('src');
+ sizeComposer();
+}
+previewChat.querySelector('button').onclick=()=>{photoData='';quoteId=null;showPreview()};
+function chatAvatar(el,r,stamp){
+ const key=r+':'+stamp;
+ if(el.dataset.key===key)return;
+ el.dataset.key=key;el.textContent=name(r).slice(-1);
+ if(stamp){
+  const img=new Image();img.alt=name(r);img.src='/api/v2/chat/image?id=avatar_'+r+'&v='+stamp;
+  img.onload=()=>{if(el.dataset.key===key)el.replaceChildren(img)};
+ }
+}
+function pickChatImage(mode){uploadMode=mode;fileChat.value='';fileChat.click()}
+$('#chat-photo').onclick=()=>pickChatImage('photo');
+$('#my-avatar').onclick=()=>pickChatImage('avatar');
+fileChat.onchange=async()=>{
+ const file=fileChat.files[0],session=chatSession,avatar=uploadMode==='avatar';
+ if(!file)return;
+ try{
+  if(file.size>20000000)throw Error('请选择 20 MB 以内的图片');
+  const bitmap=await createImageBitmap(file);
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  const ratio=Math.min(1,(avatar?240:1440)/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  let image;
+  for(const q of [.86,.7,.5,.32]){image=canvas.toDataURL('image/jpeg',q);if(image.length<900000)break}
+  if(session!==chatSession)return;
+  if(image.length>=900000)throw Error('图片过大，请换一张试试');
+  if(avatar){
+   await api('/v2/chat','POST',{role,kind:'avatar',id:crypto.randomUUID(),image});toast('头像已更新');updateChat();
+  }else{photoData=image;showPreview();jumpChat.click()}
+ }catch(e){toast(e.message||'图片读取失败')}
+};
+$('#chat-heart').onclick=async e=>{
+ const btn=e.currentTarget;btn.disabled=true;
+ try{await api('/v2/chat','POST',{id:crypto.randomUUID(),role,kind:'heart'});jumpChat.click();updateChat()}
+ catch(err){toast(err.message)}finally{btn.disabled=false}
+};
+function decorateMessage(row,m,bubble){
+ if(m.kind==='recalled'){bubble.textContent=(m.role===role?'你':name(m.role))+'撤回了一条消息';row.classList.add('recalled');return}
+ if(m.reply){
+  const quote=document.createElement('button');quote.className='quoted-chat';
+  const source=chatRows.find(item=>item.id===m.reply);
+  quote.textContent='↳ '+describeChat(source);quote.disabled=!source;
+  quote.onclick=()=>document.getElementById(m.reply)?.scrollIntoView({block:'center'});
+  row.append(quote);
+ }
+ if(m.kind==='photo'){
+  const img=new Image();img.alt='聊天图片';img.loading='lazy';img.src='/api/v2/chat/image?id='+m.id;
+  const view=()=>{$('#lightbox-image').src=img.src;$('#lightbox-caption').textContent=m.text;open('lightbox')};
+  img.tabIndex=0;img.onclick=view;img.onkeydown=e=>{if(e.key==='Enter')view()};bubble.prepend(img);
+ }
+ if(m.kind==='heart'){bubble.textContent='♥ 想你了';bubble.className='love-note'}
+ const actions=document.createElement('div');actions.className='chat-actions';actions.hidden=true;
+ const reply=document.createElement('button');reply.textContent='回复';
+ reply.onclick=()=>{quoteId=m.id;showPreview();actions.hidden=true;inputChat.focus()};
+ actions.append(reply);
+ if(m.role===role&&m.own){
+  const recall=document.createElement('button');recall.textContent='撤回';
+  recall.onclick=async()=>{
+   try{await api('/v2/chat/recall','POST',{role,id:m.id});actions.hidden=true;updateChat()}catch(e){toast(e.message)}
+  };actions.append(recall);
+ }
+ bubble.tabIndex=0;bubble.setAttribute('aria-label',describeChat(m)+'，点击回复或管理');
+ bubble.onclick=e=>{
+  if(e.target!==bubble)return;
+  const wasOpen=!actions.hidden;
+  logChat.querySelectorAll('.chat-actions').forEach(a=>a.hidden=true);
+  if(actions.children[1])actions.children[1].hidden=Date.now()+serverOffset-m.timestamp>120000;
+  actions.hidden=wasOpen;
+  if(!wasOpen)actions.scrollIntoView({block:'nearest'});
+ };
+ bubble.onkeydown=e=>{if(e.target===bubble&&e.key==='Enter')bubble.click()};
+ row.append(bubble,actions);
+}
 let sendingChat=false,unreadChat=0;
 function sizeComposer(){
  const follow=atEnd();
  const remaining=inputChat.maxLength-inputChat.value.length;
  chatLimit.hidden=remaining>100;
  chatLimit.textContent='还可输入 '+remaining+' 字';
- sendChat.disabled=sendingChat||!inputChat.value.trim();
+ sendChat.disabled=sendingChat||(!inputChat.value.trim()&&!photoData);
  if(!sendingChat)sendChat.textContent=pendingChat?.text===inputChat.value.trim()?'重试':'发送';
  inputChat.style.height='auto';
  inputChat.style.height=Math.min(120,inputChat.scrollHeight+2)+'px';
  if(follow)logChat.scrollTop=logChat.scrollHeight;
 }
-inputChat.addEventListener('input',sizeComposer);
+inputChat.addEventListener('input',()=>{typingUntil=inputChat.value.trim()?Date.now()+4000:0;sizeComposer()});
 sendChat.onmousedown=e=>{if(document.activeElement===inputChat)e.preventDefault()};
 document.addEventListener('pointerdown',e=>{
  if(!faces.hidden&&!faces.contains(e.target)&&e.target!==faceButton)toggleFaces(false);
@@ -59,6 +146,8 @@ jumpChat.onclick=()=>{unreadChat=0;logChat.scrollTop=logChat.scrollHeight;jumpCh
 logChat.onscroll=()=>{if(atEnd()){unreadChat=0;jumpChat.hidden=true}};
 function clearChat(){
  toggleFaces(false);jumpChat.hidden=true;
+ chatRows=[];photoData='';quoteId=null;typingUntil=0;chatRead=0;showPreview();
+ for(const el of [$('#my-avatar'),$('#peer-avatar')]){el.replaceChildren();delete el.dataset.key}
  chatSession++; versionChat=''; pendingChat=null; inputChat.value=''; logChat.replaceChildren();stateChat.textContent='';unreadChat=0;sizeComposer();
 }
 function updateChat(){
@@ -72,20 +161,30 @@ async function readChat(){
  readingChat=true;
  const session=chatSession;
  try{
-  const result=await api('/v2/chat?version='+versionChat);
+  const seen=atEnd()&&document.hasFocus()?chatRows.findLast(m=>m.role!==role)?.id:null;
+  const result=await api('/v2/chat/sync','POST',{role,version:versionChat,seen,typing:Date.now()<typingUntil});
   if(session!==chatSession)return;
-  stateChat.textContent='我是 '+name(role)+' · 已连接';
+  serverOffset=result.now-Date.now();
+  const status=name(role)+' · '+(result.typing?'对方正在输入…':result.online?'对方在线':'对方暂离');
+  if(stateChat.textContent!==status)stateChat.textContent=status;
+  chatAvatar($('#my-avatar'),role,result.avatar);
+  chatAvatar($('#peer-avatar'),role==='zuzhe'?'shanshan':'zuzhe',result.peerAvatar);
+  chatRead=result.read;
+  if(!result.messages)showRead();
   if(!result.messages)return;
   const follow=!versionChat||atEnd();
   const anchor=follow?null:[...logChat.children].find(n=>n.getBoundingClientRect().bottom>logChat.getBoundingClientRect().top);
   const y=anchor?.getBoundingClientRect().top;
+  const changed=new Set(result.messages.filter(m=>chatRows.some(o=>o.id===m.id&&o.kind!==m.kind)).map(m=>m.id));
+  chatRows=result.messages;
+  if(quoteId&&changed.has(quoteId))showPreview();
   versionChat=result.version;
   const existing=new Map([...logChat.children].map(n=>[n.id,n]));
   const nodes=[];
   let previous;
   for(const m of result.messages){
    const old=existing.get(m.id);
-   if(old&&(previous?old.previousElementSibling?.id===previous.id:!old.previousElementSibling)){
+   if(old&&!changed.has(m.id)&&!changed.has(m.reply)&&(previous?old.previousElementSibling?.id===previous.id:!old.previousElementSibling)){
     nodes.push(old);previous=m;continue;
    }
    if(!old&&!follow&&m.role!==role)unreadChat++;
@@ -102,7 +201,12 @@ async function readChat(){
     row.append(time);
    }else if(previous.role===m.role)row.classList.add('continued');
    bubble.textContent=m.text;bubble.title=name(m.role)+' · '+date.toLocaleString('zh-CN');
-   row.append(bubble);nodes.push(row);previous=m;
+   decorateMessage(row,m,bubble);
+   if(m.kind==='recalled')row.append(bubble);
+   if(m.kind==='photo'){
+    const more=document.createElement('button');more.className='photo-actions';more.textContent='•••';more.setAttribute('aria-label','图片消息操作');more.onclick=()=>bubble.click();row.insertBefore(more,bubble.nextSibling);
+   }
+   nodes.push(row);previous=m;
   }
   if(!existing.size)logChat.replaceChildren();
   const keep=new Set(nodes);
@@ -110,6 +214,7 @@ async function readChat(){
   nodes.forEach((row,i)=>{
    if(row!==logChat.children[i])logChat.insertBefore(row,logChat.children[i]||null);
   });
+  showRead();
   if(!nodes.length)logChat.textContent='还没有消息，跟对方打个招呼吧。';
   if(follow)jumpChat.click();
   else{
@@ -120,21 +225,37 @@ async function readChat(){
   }
  }catch(e){if(session===chatSession)stateChat.textContent='暂时断开，正在重连…'}finally{readingChat=false}
 }
+function showRead(){
+ const last=chatRows.findLast(m=>m.role===role&&m.kind!=='recalled');
+ const previous=logChat.querySelector('.chat-receipt');
+ if(previous&&previous.parentNode.id!==last?.id)previous.remove();
+ if(!last)return;
+ const row=document.getElementById(last.id);
+ if(!row)return;
+ let label=row.querySelector('.chat-receipt');
+ if(!label){label=document.createElement('span');label.className='chat-receipt';row.append(label)}
+ const state=chatRead>=last.timestamp?'已读':'已发送';
+ if(label.textContent!==state)label.textContent=state;
+}
 chatForm.onsubmit=async e=>{
  e.preventDefault();const text=inputChat.value.trim(),button=chatForm.querySelector('.primary');
- if(!text||button.disabled)return;
+ if((!text&&!photoData)||button.disabled)return;
  const session=chatSession;
- if(pendingChat?.text!==text)pendingChat={id:crypto.randomUUID(),role,text};
+ if(pendingChat?.text!==text||pendingChat.image!==photoData||pendingChat.reply!==quoteId)
+  pendingChat={id:crypto.randomUUID(),role,text,kind:photoData?'photo':'text',image:photoData,reply:quoteId};
+ typingUntil=0;
  sendingChat=true;toggleFaces(false);button.disabled=true;button.textContent='发送中';
  try{
   await api('/v2/chat','POST',pendingChat);
   if(session!==chatSession)return;
   if(inputChat.value.trim()===text)inputChat.value='';
-  pendingChat=null;jumpChat.click();if(location.hash==='#chat'&&document.activeElement===document.body)inputChat.focus({preventScroll:true});updateChat();
+  if(photoData===pendingChat.image)photoData='';
+  if(quoteId===pendingChat.reply)quoteId=null;
+  pendingChat=null;showPreview();jumpChat.click();if(location.hash==='#chat'&&document.activeElement===document.body)inputChat.focus({preventScroll:true});updateChat();
  }catch(err){toast(err.message)}finally{sendingChat=false;sizeComposer()}
 };
 inputChat.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();chatForm.requestSubmit()}};
-setInterval(updateChat,2500);
+setInterval(updateChat,2000);
 document.addEventListener('visibilitychange',updateChat);
 window.addEventListener('hashchange',()=>requestAnimationFrame(()=>{toggleFaces(false);if(location.hash==='#chat'){sizeComposer();updateChat()}}));
 window.addEventListener('hashchange',()=>{navigate();window.scrollTo({top:0,behavior:'instant'})});navigate();

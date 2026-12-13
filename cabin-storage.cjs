@@ -10,7 +10,7 @@ async function createStorage(pool){
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sequence BIGSERIAL UNIQUE, PRIMARY KEY(collection,key))`);
     await pool.query('CREATE TABLE IF NOT EXISTS cabin_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
     function collection(name){
-        if(name!=='chat'&&!COLLECTIONS.includes(name))throw new Error('Unknown collection');
+        if(name!=='chat'&&name!=='chat_media'&&!COLLECTIONS.includes(name))throw new Error('Unknown collection');
         function find(filter={}){
             let order='',limit;
             const cursor={

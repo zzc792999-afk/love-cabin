@@ -4,9 +4,10 @@ const {promisify}=require('node:util');const fs=require('node:fs');const path=re
 const hash=s=>createHash('sha256').update(s).digest('hex');
 async function passwordHash(password){const salt=randomBytes(16).toString('hex');return salt+':'+Buffer.from(await scrypt(password,salt,64)).toString('hex')}
 async function verify(password,encoded){if(typeof password!=='string'||password.length>128||!/^\w{32}:[a-f0-9]{128}$/.test(encoded||''))return false;const [salt,digest]=encoded.split(':');return timingSafeEqual(await scrypt(password,salt,64),Buffer.from(digest,'hex'))}
-async function readJson(req){if(!req.headers['content-type']?.startsWith('application/json'))throw Object.assign(Error('请发送 JSON 数据'),{status:415});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>12000)throw Object.assign(Error('内容太长了'),{status:413})}try{const b=JSON.parse(body);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{throw Object.assign(Error('数据格式无效'),{status:400})}}
+async function readJson(req,max=12000){if(!req.headers['content-type']?.startsWith('application/json'))throw Object.assign(Error('请发送 JSON 数据'),{status:415});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>max)throw Object.assign(Error('内容太长了'),{status:413})}try{const b=JSON.parse(body);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{throw Object.assign(Error('数据格式无效'),{status:400})}}
 function localCollection(root){const file=path.join(root,'.private','cabin-next.json');let docs;const load=()=>{if(!docs)docs=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[];return docs};const save=()=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(docs))};return {find:f=>({toArray:async()=>load().filter(d=>Object.entries(f).every(([k,v])=>d[k]===v))}),findOne:async f=>load().find(d=>Object.entries(f).every(([k,v])=>d[k]===v))||null,updateOne:async(f,u)=>{load();let d=docs.find(x=>x.id===f.id);if(!d){d={...f};docs.push(d)}Object.assign(d,u.$set);save()},deleteOne:async f=>{load();docs=docs.filter(d=>d.id!==f.id);save()}}}
 function createNext(getCollection,options={}){
+ const presence=new Map();
  const fallback=localCollection(options.root||__dirname);const collection=async()=>await getCollection('config')||fallback;const attempts=new Map();const secure=()=>process.env.NODE_ENV==='production'||!!process.env.RENDER;
  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
  const cookie=(res,value,age)=>res.appendHeader('Set-Cookie',`cabin_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure()?'; Secure':''}`);
@@ -73,23 +74,71 @@ function createNext(getCollection,options={}){
    if(p==='/api/food/menu'&&req.method==='DELETE'){
     const dishes=await getCollection('food_menu');if(!dishes)return send(res,503,{error:'请先连接云数据库'}),true;const id=url.searchParams.get('id'),dish=(await dishes.find({}).toArray()).find(d=>String(d.id)===id);if(!dish)return send(res,404,{error:'菜品不存在'}),true;await dishes.deleteOne({id:dish.id});return send(res,200,{success:true}),true;
    }
-   if(p==='/api/v2/chat'){
+   if(p==='/api/v2/chat'||p.startsWith('/api/v2/chat/')){
     const chat=await getCollection('chat');
     if(!chat&&secure())return send(res,503,{error:'聊天记录暂时无法连接'}),true;
-    if(req.method==='POST'){
-     const b=await readJson(req);
-     if(!['zuzhe','shanshan'].includes(b?.role)||typeof b.text!=='string'||!b.text.trim()||b.text.length>1000||typeof b.id!=='string'||!/^[-a-f0-9]{36}$/.test(b.id))return send(res,400,{error:'请检查身份和消息内容，最多 1000 字'}),true;
-     const msg={id:'chat_'+b.id,role:b.role,text:b.text.trim(),timestamp:Date.now()};
-     if(chat){
-      try{await chat.insertOne({...msg,_id:msg.id})}catch(e){if(e.code!==11000)throw e}
-     }else if(!await fallback.findOne({id:msg.id}))await fallback.updateOne({id:msg.id},{$set:{...msg,type:'chat'}});
+    const db=chat||fallback, media=chat?await getCollection('chat_media'):fallback;
+    const put=(id,fields)=>media.updateOne({id},{$set:fields},{upsert:true});
+    const now=Date.now(),roleOK=r=>['zuzhe','shanshan'].includes(r);
+    const owner=hash(token||'local'),bad=()=>{send(res,400,{error:'请检查消息内容'});return true};
+    const validId=id=>typeof id==='string'&&/^chat_[a-f0-9-]{36}$/.test(id);
+    if(p==='/api/v2/chat/image'&&req.method==='GET'){
+     const id=url.searchParams.get('id');
+     if(!validId(id)&&!/^avatar_(zuzhe|shanshan)$/.test(id))return bad();
+     const file=await media.findOne({id:'image_'+id});
+     if(!file)return send(res,404,{error:'图片不存在'}),true;
+     res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+     res.end(Buffer.from(file.bytes,'base64'));return true;
+    }
+    const b=req.method==='POST'?await readJson(req,p==='/api/v2/chat'?950000:12000):{};
+    if(req.method==='POST'&&!roleOK(b.role))return bad();
+    if(p==='/api/v2/chat/recall'&&req.method==='POST'){
+     if(!validId(b.id))return bad();
+     const m=await db.findOne({id:b.id});
+     if(!m||m.owner!==owner||m.role!==b.role||now-m.timestamp>120000)return send(res,403,{error:'只能撤回本设备两分钟内发出的消息'}),true;
+     await db.updateOne({id:b.id},{$set:{text:'',kind:'recalled',reply:null}});
+     if(m.kind==='photo')await media.deleteOne({id:'image_'+m.id});
      return send(res,200,{success:true}),true;
     }
-    if(req.method==='GET'){
+    if(p==='/api/v2/chat'&&req.method==='POST'){
+     const kind=b.kind??'text',text=typeof b.text==='string'?b.text.trim():'';
+     if(!['text','photo','heart','avatar'].includes(kind)||text.length>1000||(kind==='text'&&!text))return bad();
+     if(typeof b.id!=='string'||!validId('chat_'+b.id))return bad();
+     const id='chat_'+b.id;
+     if(b.reply&&(!validId(b.reply)||!await db.findOne({id:b.reply})))return bad();
+     if(kind==='photo'||kind==='avatar'){
+      if(typeof b.image!=='string'||!b.image.startsWith('data:image/jpeg;base64,/9j/'))return bad();
+      const bytes=b.image.slice(23);
+      if(kind==='avatar'){
+       await put('image_avatar_'+b.role,{bytes});
+       await put('profile_'+b.role,{avatar:now});
+       return send(res,200,{success:true}),true;
+      }
+      if(await db.findOne({id}))return send(res,200,{success:true}),true;
+      await put('image_'+id,{bytes});
+     }
+     const msg={id,role:b.role,text,kind,owner,reply:b.reply||null,timestamp:now};
+     if(chat){
+      try{await chat.insertOne({...msg,_id:id})}catch(e){if(e.code!==11000)throw e}
+     }else if(!await fallback.findOne({id}))await fallback.updateOne({id},{$set:{...msg,type:'chat'}});
+     return send(res,200,{success:true}),true;
+    }
+    if((p==='/api/v2/chat'&&req.method==='GET')||(p==='/api/v2/chat/sync'&&req.method==='POST')){
      const rows=chat?await chat.find({}).sort({timestamp:-1}).limit(100).toArray():(await fallback.find({type:'chat'}).toArray()).slice(-100).reverse();
-     const messages=rows.reverse().map(({id,role,text,timestamp})=>({id,role,text,timestamp}));
-     const version=hash(JSON.stringify(messages.map(m=>m.id)));
-     return send(res,200,url.searchParams.get('version')===version?{version}:{version,messages}),true;
+     const messages=rows.reverse().map(m=>({id:m.id,role:m.role,text:m.text,timestamp:m.timestamp,kind:m.kind||'text',reply:m.reply,own:m.owner===owner}));
+     const version=hash(JSON.stringify(messages)),out={version};
+     if((b.version||url.searchParams.get('version'))!==version)out.messages=messages;
+     if(b.role){
+      const other=b.role==='zuzhe'?'shanshan':'zuzhe';
+      presence.set(b.role,{at:now,typing:!!b.typing});
+      const peer=presence.get(other);
+      out.online=!!peer&&now-peer.at<11000;out.typing=!!peer&&peer.typing&&now-peer.at<5000;
+      const [me,them]=await Promise.all([b.role,other].map(role=>media.findOne({id:'profile_'+role})));
+      const seen=messages.find(m=>m.id===b.seen&&m.role===other);
+      if(seen&&seen.timestamp>(me?.read||0))await put('profile_'+b.role,{read:seen.timestamp});
+      Object.assign(out,{read:them?.read||0,avatar:me?.avatar,peerAvatar:them?.avatar,now});
+     }
+     return send(res,200,out),true;
     }
     return send(res,405,{error:'请求方式有误'}),true;
    }

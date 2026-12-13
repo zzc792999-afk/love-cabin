@@ -7,7 +7,16 @@ test('private cabin login, revocation, shared moods/events and atomic wishlist e
 
  const a=client(),b=client(),guest=client();assert.equal((await guest('/api/messages')).status,401);assert.equal((await guest('/api/config','POST',{tree_points:0})).status,401);assert.equal((await a('/api/v2/session')).data.authenticated,false);assert.equal((await a('/api/v2/login','POST',{password:'wrong'})).status,401);assert.equal((await a('/api/v2/login','POST',{password:'my-private-cabin-password'},{Origin:'https://evil.example'})).status,403);
  assert.equal((await guest('/api/v2/chat')).status,401);
- for(const c of [a,b])assert.equal((await c('/api/v2/login','POST',{password:'my-private-cabin-password'})).status,200);const msg={id:crypto.randomUUID(),text:'你好💗',role:'zuzhe'};
+ for(const c of [a,b])assert.equal((await c('/api/v2/login','POST',{password:'my-private-cabin-password'})).status,200);const quiz='/api/v2/daily';
+ assert.equal((await guest(quiz)).status,401);
+ const today=(await a(quiz)).data.day;
+ const answer={role:'zuzhe',day:today,choice:0};
+ assert.equal((await a(quiz,'POST',{...answer,day:'old'})).status,409);
+ assert.equal((await a(quiz,'POST',answer)).data.answers,null);
+ assert.equal((await b(quiz)).data.answers,null);
+ await a(quiz,'POST',{...answer,choice:2});
+ assert.deepEqual((await b(quiz,'POST',{...answer,role:'shanshan',choice:1})).data.answers,{zuzhe:0,shanshan:1});
+ const msg={id:crypto.randomUUID(),text:'你好💗',role:'zuzhe'};
  for(let i=0;i<2;i++)assert.equal((await a('/api/v2/chat','POST',msg)).status,200);
  const history=(await b('/api/v2/chat')).data;
  const mid=history.messages[0].id;

@@ -6,6 +6,22 @@ async function passwordHash(password){const salt=randomBytes(16).toString('hex')
 async function verify(password,encoded){if(typeof password!=='string'||password.length>128||!/^\w{32}:[a-f0-9]{128}$/.test(encoded||''))return false;const [salt,digest]=encoded.split(':');return timingSafeEqual(await scrypt(password,salt,64),Buffer.from(digest,'hex'))}
 async function readJson(req,max=12000){if(!req.headers['content-type']?.startsWith('application/json'))throw Object.assign(Error('请发送 JSON 数据'),{status:415});let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>max)throw Object.assign(Error('内容太长了'),{status:413})}try{const b=JSON.parse(body);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b}catch{throw Object.assign(Error('数据格式无效'),{status:400})}}
 function localCollection(root){const file=path.join(root,'.private','cabin-next.json');let docs;const load=()=>{if(!docs)docs=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[];return docs};const save=()=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(docs))};return {find:f=>({toArray:async()=>load().filter(d=>Object.entries(f).every(([k,v])=>d[k]===v))}),findOne:async f=>load().find(d=>Object.entries(f).every(([k,v])=>d[k]===v))||null,updateOne:async(f,u)=>{load();let d=docs.find(x=>x.id===f.id);if(!d){d={...f};docs.push(d)}Object.assign(d,u.$set);save()},deleteOne:async f=>{load();docs=docs.filter(d=>d.id!==f.id);save()}}}
+const dailyPrompts=[
+ ['如果今晚突然多出两小时，一起做什么？','沿街散步','窝着看电影','去吃夜宵'],
+ ['周末睡醒，最想看到什么？','热乎的早餐','窗外在下雪','对方还在身边'],
+ ['下次合照想在哪里拍？','海边','地铁站的镜子前','家里的沙发上'],
+ ['如果一起开家店，会卖什么？','鲜花','面包','二手书'],
+ ['今天最想收到哪种惊喜？','一封手写信','一个长长的拥抱','突然来见我'],
+ ['一起旅行，你最期待哪一刻？','出发前收拾行李','到达陌生的城市','回来一起翻照片'],
+ ['下雨天适合吃什么？','热腾腾的火锅','一碗汤面','烤红薯'],
+ ['会想把哪一刻装进相框？','见面时的笑','一起做饭','牵手看日落'],
+ ['如果有台时光机，先去哪？','第一次见面','第一次约会','十年后的家'],
+ ['如果明天放假，我们几点起床？','早点去看日出','睡到自然醒','直接吃午饭'],
+ ['想在家里添点什么？','大大的投影幕','两个人的懒人沙发','长满绿植的阳台'],
+ ['如果一起养宠物，谁负责早起？','轮流早起','谁先醒谁来','一起赖床'],
+ ['约会只带一样东西，会带什么？','拍立得','野餐垫','一袋零食'],
+ ['今晚想听对方说什么？','今天的小事','小时候的糗事','以后的打算']
+];
 function createNext(getCollection,options={}){
  const presence=new Map();
  const fallback=localCollection(options.root||__dirname);const collection=async()=>await getCollection('config')||fallback;const attempts=new Map();const secure=()=>process.env.NODE_ENV==='production'||!!process.env.RENDER;
@@ -161,6 +177,27 @@ function createNext(getCollection,options={}){
     const file=path.join(options.root||__dirname,'other',legacyFiles[name]);if(!fs.existsSync(file))return [];
     const value=JSON.parse(fs.readFileSync(file,'utf8'));return Array.isArray(value)?value:[value];
    };
+   if(p==='/api/v2/daily'){
+    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const number=Math.floor(Date.parse(today)/86400000);
+    const prompt=dailyPrompts[number%dailyPrompts.length];
+    if(req.method==='POST'){
+     const b=await readJson(req);
+     if(b.day!==today)return send(res,409,{error:'今天换题了，请刷新后再选'}),true;
+     if(!['zuzhe','shanshan'].includes(b.role)||!Number.isInteger(b.choice)||b.choice<0||b.choice>=prompt.length-1)return send(res,400,{error:'请选择一个答案'}),true;
+     const id='daily:'+today+':'+b.role;
+     const answer={id,kind:'daily',day:today,role:b.role,choice:b.choice};
+     if(col===fallback){
+      if(!await col.findOne({id}))await col.updateOne({id},{$set:answer});
+     }else{
+      try{await col.insertOne({...answer,_id:id})}catch(e){if(e.code!==11000)throw e}
+     }
+    }else if(req.method!=='GET')return send(res,405,{error:'请求方式有误'}),true;
+    const rows=await col.find({kind:'daily',day:today}).toArray();
+    const answered=rows.map(x=>x.role);
+    const answers=answered.includes('shanshan')&&answered.includes('zuzhe')?Object.fromEntries(rows.map(x=>[x.role,x.choice])):null;
+    return send(res,200,{day:today,prompt,answered,answers}),true;
+   }
    if(p==='/api/v2/snapshot'&&req.method==='GET'){
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const [configs,messages,wishes,diary,decisions,photos,menu,orders,moods,events]=await Promise.all([
